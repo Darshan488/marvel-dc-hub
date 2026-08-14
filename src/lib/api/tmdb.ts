@@ -40,6 +40,7 @@ const DC_KEYWORDS = ['dc', 'dceu', 'batman', 'superman', 'wonder woman', 'flash'
 
 export function getImageUrl(path: string | null, size: 'w92' | 'w154' | 'w185' | 'w342' | 'w500' | 'w780' | 'original' = 'w500'): string {
   if (!path) return '/placeholder.svg';
+  if (path.startsWith('/posters/')) return path;
   return `${TMDB_IMAGE_BASE_URL}/${size}${path}`;
 }
 

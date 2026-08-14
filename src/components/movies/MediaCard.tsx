@@ -2,14 +2,14 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Star, Bookmark, Clock } from 'lucide-react';
 import { cn } from '@/lib/utils/helpers';
 import { getImageUrl } from '@/lib/api/tmdb';
-import { formatYear, formatRuntime, getRatingColor, getRatingBg, truncate } from '@/lib/utils/helpers';
+import { formatYear, getRatingColor, getRatingBg } from '@/lib/utils/helpers';
 import { Badge } from '@/components/ui/Badge';
 import type { MediaItem } from '@/types';
-import { useThemeStore } from '@/lib/store';
+import { useThemeStore, useFavoritesStore } from '@/lib/store';
 
 interface MediaCardProps {
   item: MediaItem;
@@ -20,10 +20,18 @@ interface MediaCardProps {
 
 export function MediaCard({ item, index = 0, priority = false, compact = false }: MediaCardProps) {
   const { universe } = useThemeStore();
+  const { isFavorite, toggleFavorite } = useFavoritesStore();
   const isMarvel = universe === 'marvel';
   const isMovie = item.type === 'movie';
   const year = formatYear(item.release_date);
   const rating = item.vote_average?.toFixed(1) || '—';
+  const faved = isFavorite(item.id, item.type);
+
+  const handleFavorite = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleFavorite(item);
+  };
 
   return (
     <motion.article
@@ -69,10 +77,16 @@ export function MediaCard({ item, index = 0, priority = false, compact = false }
             </Badge>
             <div className="flex gap-2 justify-end">
               <button
-                className="p-2 rounded-xl bg-black/50 backdrop-blur-sm text-dark-300 hover:text-white hover:bg-white/10 transition-all opacity-0 group-hover:opacity-100 transform translate-y-2 group-hover:translate-y-0"
-                aria-label="Add to favorites"
+                onClick={handleFavorite}
+                className={cn(
+                  'p-2 rounded-xl backdrop-blur-sm transition-all',
+                  faved
+                    ? 'bg-marvel-600 text-white shadow-lg shadow-marvel-600/40'
+                    : 'bg-black/50 text-dark-300 hover:text-white hover:bg-white/10'
+                )}
+                aria-label={faved ? 'Remove from favorites' : 'Add to favorites'}
               >
-                <Bookmark className="w-5 h-5" />
+                <Bookmark className={cn('w-5 h-5', faved && 'fill-current')} />
               </button>
             </div>
           </div>

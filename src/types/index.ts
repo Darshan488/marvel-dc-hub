@@ -1,6 +1,10 @@
 export type Universe = 'marvel' | 'dc';
 export type MediaType = 'movie' | 'tv';
 
+export interface TMDBSearchResult extends TMDBMovie, TMDBTVShow {
+  media_type: 'movie' | 'tv' | 'person';
+}
+
 export interface TMDBMovie {
   id: number;
   title: string;

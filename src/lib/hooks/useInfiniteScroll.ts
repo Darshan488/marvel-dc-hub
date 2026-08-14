@@ -2,21 +2,28 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useInView } from 'react-intersection-observer';
-import type { MediaItem } from '@/types';
+import type { MediaItem, TMDBResponse, TMDBMovie, TMDBTVShow } from '@/types';
 import { transformToMediaItem } from '@/lib/api/tmdb';
-import {
-  fetchMarvelMovies,
-  fetchDCMovies,
-  fetchMarvelTVShows,
-  fetchDCTVShows,
-  fetchAllMovies,
-  fetchAllTVShows,
-} from '@/lib/api/tmdb';
 
 interface UseInfiniteScrollOptions {
   universe: 'marvel' | 'dc' | 'all';
   type: 'movie' | 'tv' | 'all';
   initialData?: MediaItem[];
+}
+
+async function fetchFromApi(
+  endpoint: 'movies' | 'series',
+  universe: 'marvel' | 'dc' | 'all',
+  page: number
+): Promise<TMDBResponse<TMDBMovie | TMDBTVShow>> {
+  const res = await fetch(`/api/${endpoint}?universe=${universe}&page=${page}`, {
+    cache: 'no-store',
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `Failed to fetch ${endpoint} (${res.status})`);
+  }
+  return res.json();
 }
 
 export function useInfiniteScroll({ universe, type, initialData = [] }: UseInfiniteScrollOptions) {
@@ -25,70 +32,61 @@ export function useInfiniteScroll({ universe, type, initialData = [] }: UseInfin
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const { ref, inView } = useInView({ threshold: 0.1, rootMargin: '200px' });
+  const { ref, inView } = useInView({ threshold: 0.1, rootMargin: '300px' });
 
-  const fetchData = useCallback(async (pageNum: number) => {
-    setLoading(true);
-    setError(null);
-    try {
-      let movieResults: MediaItem[] = [];
-      let tvResults: MediaItem[] = [];
+  const fetchData = useCallback(
+    async (pageNum: number) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const requests: Promise<TMDBResponse<TMDBMovie | TMDBTVShow>>[] = [];
+        if (type === 'movie' || type === 'all') requests.push(fetchFromApi('movies', universe, pageNum));
+        if (type === 'tv' || type === 'all') requests.push(fetchFromApi('series', universe, pageNum));
 
-      if (type === 'movie' || type === 'all') {
-        let movieResponse;
-        if (universe === 'marvel') {
-          movieResponse = await fetchMarvelMovies(pageNum);
-        } else if (universe === 'dc') {
-          movieResponse = await fetchDCMovies(pageNum);
+        const responses = await Promise.all(requests);
+        const allResults: MediaItem[] = responses.flatMap((resp) =>
+          resp.results
+            .map((item) => {
+              const isMovie = 'title' in item;
+              return transformToMediaItem(item, isMovie ? 'movie' : 'tv');
+            })
+        );
+
+        allResults.sort((a, b) => {
+          const dateA = new Date(a.release_date).getTime();
+          const dateB = new Date(b.release_date).getTime();
+          return (isNaN(dateA) ? 0 : dateA) - (isNaN(dateB) ? 0 : dateB);
+        });
+
+        if (pageNum === 1) {
+          setItems(allResults);
         } else {
-          movieResponse = await fetchAllMovies(pageNum);
+          setItems((prev) => [...prev, ...allResults]);
         }
-        movieResults = movieResponse.results.map((m) => transformToMediaItem(m, 'movie'));
+
+        setHasMore(allResults.length > 0);
+        setPage(pageNum);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to fetch data');
+        setHasMore(false);
+      } finally {
+        setLoading(false);
       }
-
-      if (type === 'tv' || type === 'all') {
-        let tvResponse;
-        if (universe === 'marvel') {
-          tvResponse = await fetchMarvelTVShows(pageNum);
-        } else if (universe === 'dc') {
-          tvResponse = await fetchDCTVShows(pageNum);
-        } else {
-          tvResponse = await fetchAllTVShows(pageNum);
-        }
-        tvResults = tvResponse.results.map((t) => transformToMediaItem(t, 'tv'));
-      }
-
-      const allResults = [...movieResults, ...tvResults].sort((a, b) => {
-        const dateA = new Date(a.release_date).getTime();
-        const dateB = new Date(b.release_date).getTime();
-        return dateA - dateB;
-      });
-
-      if (pageNum === 1) {
-        setItems(allResults);
-      } else {
-        setItems((prev) => [...prev, ...allResults]);
-      }
-
-      setHasMore(allResults.length > 0);
-      setPage(pageNum);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch data');
-    } finally {
-      setLoading(false);
-    }
-  }, [universe, type]);
+    },
+    [universe, type]
+  );
 
   useEffect(() => {
-    if (inView && hasMore && !loading) {
+    if (inView && hasMore && !loading && items.length > 0) {
       fetchData(page + 1);
     }
-  }, [inView, hasMore, loading, page, fetchData]);
+  }, [inView, hasMore, loading, page, items.length, fetchData]);
 
   useEffect(() => {
     setItems(initialData);
-    setPage(1);
+    setPage(0);
     setHasMore(true);
+    setError(null);
     fetchData(1);
   }, [universe, type, initialData, fetchData]);
 

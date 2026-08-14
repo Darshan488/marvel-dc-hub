@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Universe, MediaType, FilterState } from '@/types';
+import type { Universe, MediaType, FilterState, MediaItem } from '@/types';
 
 interface ThemeStore {
   universe: Universe;
@@ -81,3 +81,41 @@ export const useUIStore = create<UIStore>((set) => ({
   toggleDetail: () => set((state) => ({ isDetailOpen: !state.isDetailOpen })),
   setDetailOpen: (isDetailOpen) => set({ isDetailOpen }),
 }));
+
+interface FavoritesStore {
+  favorites: Record<string, MediaItem>;
+  isFavorite: (id: number, type: string) => boolean;
+  toggleFavorite: (item: MediaItem) => void;
+  removeFavorite: (id: number, type: string) => void;
+  clearFavorites: () => void;
+}
+
+export const useFavoritesStore = create<FavoritesStore>()(
+  persist(
+    (set, get) => ({
+      favorites: {},
+      isFavorite: (id, type) => !!get().favorites[`${type}-${id}`],
+      toggleFavorite: (item) =>
+        set((state) => {
+          const key = `${item.type}-${item.id}`;
+          const next = { ...state.favorites };
+          if (next[key]) {
+            delete next[key];
+          } else {
+            next[key] = item;
+          }
+          return { favorites: next };
+        }),
+      removeFavorite: (id, type) =>
+        set((state) => {
+          const next = { ...state.favorites };
+          delete next[`${type}-${id}`];
+          return { favorites: next };
+        }),
+      clearFavorites: () => set({ favorites: {} }),
+    }),
+    {
+      name: 'marvel-dc-favorites',
+    }
+  )
+);

@@ -15,13 +15,14 @@ const navItems = [
   { href: '/', label: 'Home', icon: Grid },
   { href: '/movies', label: 'Movies', icon: Film },
   { href: '/series', label: 'Series', icon: Tv },
+  { href: '/search', label: 'Search', icon: Search },
   { href: '/favorites', label: 'Favorites', icon: Heart },
 ];
 
 export function Header() {
   const pathname = usePathname();
   const { universe, setUniverse, toggleUniverse } = useThemeStore();
-  const { isSearchOpen, toggleSearch, isSidebarOpen, toggleSidebar } = useUIStore();
+  const { isSidebarOpen, toggleSidebar } = useUIStore();
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -89,7 +90,7 @@ export function Header() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={toggleSearch}
+              onClick={() => window.location.href = '/search'}
               className="hidden sm:flex"
               aria-label="Search"
             >
@@ -200,7 +201,7 @@ export function Header() {
                       Switch to {isMarvel ? 'DC' : 'Marvel'}
                     </span>
                   </Button>
-                  <Button variant="ghost" fullWidth onClick={toggleSearch}>
+                  <Button variant="ghost" fullWidth onClick={() => { window.location.href = '/search'; }}>
                     <Search className="w-5 h-5 mr-2" /> Search
                   </Button>
                 </div>
