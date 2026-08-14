@@ -1,9 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useInView } from 'react-intersection-observer';
 import type { MediaItem, TMDBResponse, TMDBMovie, TMDBTVShow } from '@/types';
 import { transformToMediaItem } from '@/lib/api/tmdb';
+
+const EMPTY_INITIAL: MediaItem[] = [];
 
 interface UseInfiniteScrollOptions {
   universe: 'marvel' | 'dc' | 'all';
@@ -26,7 +28,7 @@ async function fetchFromApi(
   return res.json();
 }
 
-export function useInfiniteScroll({ universe, type, initialData = [] }: UseInfiniteScrollOptions) {
+export function useInfiniteScroll({ universe, type, initialData = EMPTY_INITIAL }: UseInfiniteScrollOptions) {
   const [items, setItems] = useState<MediaItem[]>(initialData);
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
@@ -82,13 +84,19 @@ export function useInfiniteScroll({ universe, type, initialData = [] }: UseInfin
     }
   }, [inView, hasMore, loading, page, items.length, fetchData]);
 
+  const fetchedFor = useRef<string>(`${universe}-${type}`);
+
   useEffect(() => {
+    const key = `${universe}-${type}`;
+    if (fetchedFor.current === key && items.length > 0) return;
+    fetchedFor.current = key;
     setItems(initialData);
     setPage(0);
     setHasMore(true);
     setError(null);
     fetchData(1);
-  }, [universe, type, initialData, fetchData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [universe, type, fetchData]);
 
   return { items, loading, hasMore, error, ref, refresh: () => fetchData(1) };
 }
